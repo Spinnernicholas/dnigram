@@ -1,0 +1,290 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background-color: #0f172a;
+    color: #e2e8f0;
+    line-height: 1.5;
+}
+
+.app-header {
+    padding: 2rem 1.5rem 1rem;
+    background: linear-gradient(135deg, #312e81, #0f172a);
+    text-align: center;
+}
+
+.app-header h1 {
+    margin: 0 0 0.5rem;
+    font-size: 2rem;
+}
+
+.app-header p {
+    margin: 0;
+    color: #a5b4fc;
+}
+
+.app-layout {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1.5rem;
+    padding: 1.5rem;
+}
+
+.control-panel, .output-panel {
+    background-color: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 12px;
+    padding: 1.5rem;
+}
+
+.field-group {
+    margin-bottom: 1.5rem;
+}
+
+.gradient-editor {
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background-color: rgba(15, 23, 42, 0.75);
+}
+
+.gradient-editor h2 {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+    font-size: 1.1rem;
+}
+
+.gradient-preview {
+    width: 100%;
+    height: 48px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    margin-bottom: 1rem;
+}
+
+.gradient-stops {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.gradient-stop-row {
+    display: grid;
+    grid-template-columns: 120px 1fr auto;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.gradient-stop-color {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.gradient-stop-color input[type="color"] {
+    width: 100%;
+    height: 40px;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    cursor: pointer;
+}
+
+.gradient-stop-position {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.gradient-stop-position input[type="range"] {
+    width: 100%;
+}
+
+.gradient-stop-position .position-value {
+    font-size: 0.85rem;
+    color: #cbd5f5;
+}
+
+.gradient-remove-btn {
+    padding: 0.5rem 0.75rem;
+    background: rgba(248, 113, 113, 0.15);
+    color: #fca5a5;
+    border-radius: 8px;
+}
+
+.gradient-remove-btn:hover:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(248, 113, 113, 0.35);
+}
+
+.gradient-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.gradient-steps-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: bold;
+}
+
+.gradient-steps-label input {
+    width: 96px;
+    padding: 0.4rem 0.5rem;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.5);
+    background-color: rgba(30, 41, 59, 0.9);
+    color: #f8fafc;
+}
+
+.gradient-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.gradient-buttons button {
+    flex: 1 1 auto;
+    min-width: 140px;
+}
+
+.curve-editor {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background-color: rgba(30, 41, 59, 0.8);
+}
+
+.curve-editor h3 {
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+}
+
+.curve-editor canvas {
+    width: 100%;
+    max-width: 100%;
+    display: block;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    background-color: rgba(15, 23, 42, 0.9);
+    margin-bottom: 0.75rem;
+}
+
+.curve-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.curve-buttons button {
+    flex: 1 1 120px;
+    min-width: 120px;
+}
+
+label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: bold;
+}
+
+.field-help {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    color: #cbd5f5;
+}
+
+.field-help a {
+    color: #38bdf8;
+}
+
+textarea {
+    width: 100%;
+    min-height: 160px;
+    padding: 0.75rem;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.5);
+    background-color: rgba(30, 41, 59, 0.9);
+    color: #f8fafc;
+    resize: vertical;
+    font-family: "Fira Code", "Courier New", monospace;
+}
+
+textarea:focus {
+    outline: 2px solid #38bdf8;
+}
+
+.button-row {
+    display: flex;
+    gap: 0.75rem;
+}
+
+button {
+    padding: 0.65rem 1.25rem;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    background: linear-gradient(135deg, #38bdf8, #6366f1);
+    color: #0f172a;
+    transition: transform 0.1s ease-in-out, box-shadow 0.1s ease-in-out;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(99, 102, 241, 0.4);
+}
+
+.output-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.output-panel img {
+    width: 100%;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background-color: rgba(15, 23, 42, 0.6);
+}
+
+.output-block h2 {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+}
+
+.statistics {
+    padding: 1rem;
+    border-radius: 12px;
+    background-color: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    font-family: "Fira Code", "Courier New", monospace;
+    font-size: 0.9rem;
+}
+
+canvas {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .app-header h1 {
+        font-size: 1.6rem;
+    }
+
+    .app-layout {
+        padding: 1rem;
+    }
+}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DNIGram &mdash; Visual Data Representation of DNA</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <header class="app-header">
+        <h1>Visual Data Representation of DNA</h1>
+        <p>Paste a DNA sequence, tweak colors, and generate a codon-pair heatmap in the browser.</p>
+    </header>
+
+    <main class="app-layout">
+        <section class="control-panel">
+            <div class="field-group">
+                <label for="colorsInput">Color Profile</label>
+                <p class="field-help">Provide a JavaScript array literal of CSS colors. <a href="http://www.bretttolbert.com/projects/colorscale/" target="_blank" rel="noopener noreferrer">Create a custom profile</a>.</p>
+                <textarea id="colorsInput" rows="12"></textarea>
+            </div>
+
+            <div class="gradient-editor" aria-label="Gradient editor">
+                <h2>Gradient Editor</h2>
+                <p class="field-help">Build a gradient with color stops, then apply it to the color profile.</p>
+                <div id="gradientPreview" class="gradient-preview" role="img" aria-label="Gradient preview"></div>
+                <div id="gradientStops" class="gradient-stops"></div>
+                <div class="gradient-controls">
+                    <label class="gradient-steps-label" for="gradientSteps">Steps
+                        <input id="gradientSteps" type="number" min="2" max="4096" value="128" />
+                    </label>
+                    <div class="gradient-buttons">
+                        <button id="addGradientStopBtn" type="button">Add Stop</button>
+                        <button id="syncGradientBtn" type="button">Load From Profile</button>
+                        <button id="applyGradientBtn" type="button">Apply Gradient</button>
+                    </div>
+                </div>
+                <div class="curve-editor" aria-label="Curve editor">
+                    <h3>Curve Editor</h3>
+                    <p class="field-help">Shape how colors are sampled along the gradient. Click to add points, drag to adjust, double-click to remove.</p>
+                    <canvas id="curveCanvas" width="320" height="160" role="img" aria-label="Gradient curve preview"></canvas>
+                    <div class="curve-buttons">
+                        <button type="button" data-curve-preset="linear">Linear</button>
+                        <button type="button" data-curve-preset="ease-in">Ease In</button>
+                        <button type="button" data-curve-preset="ease-out">Ease Out</button>
+                        <button type="button" data-curve-preset="ease-in-out">Ease In-Out</button>
+                        <button type="button" data-curve-preset="bell">Bell</button>
+                        <button type="button" id="resetCurveBtn">Reset</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <label for="dnaInput">DNA Code</label>
+                <textarea id="dnaInput" rows="12"></textarea>
+            </div>
+
+            <div class="button-row">
+                <button id="generateBtn" type="button">Generate</button>
+                <button id="clearBtn" type="button">Clear</button>
+            </div>
+        </section>
+
+        <section class="output-panel">
+            <div class="output-block">
+                <h2>Heatmap</h2>
+                <img id="heatmapImage" alt="Heatmap output" />
+            </div>
+            <div class="output-block">
+                <h2>Probability Distribution</h2>
+                <img id="distributionImage" alt="Probability distribution output" />
+            </div>
+            <div class="statistics" id="stats"></div>
+        </section>
+    </main>
+
+    <canvas id="heatmapCanvas" width="320" height="320"></canvas>
+    <canvas id="distributionCanvas" width="1000" height="500"></canvas>
+
+    <script src="scripts/main.js"></script>
+</body>
+</html>

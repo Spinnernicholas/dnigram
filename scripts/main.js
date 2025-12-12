@@ -76,6 +76,7 @@
     let visualizationRefreshHandle = null;
     let pendingVisualizationPalette = null;
     let colorProfileInputTimer = null;
+    let gradientPreviewCanvas = null;
 
     const state = {
         colors: [...DEFAULT_COLORS],
@@ -114,7 +115,9 @@
         syncGradientBtn: null,
         curveCanvas: null,
         curvePresetButtons: [],
-        resetCurveBtn: null
+        resetCurveBtn: null,
+        workspaceTabButtons: [],
+        workspaceTabPanels: []
     };
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -136,24 +139,37 @@
         elements.curveCanvas = document.getElementById('curveCanvas');
         elements.curvePresetButtons = Array.from(document.querySelectorAll('[data-curve-preset]'));
         elements.resetCurveBtn = document.getElementById('resetCurveBtn');
+        elements.workspaceTabButtons = Array.from(document.querySelectorAll('[data-workspace-tab]'));
+        elements.workspaceTabPanels = Array.from(document.querySelectorAll('[data-workspace-panel]'));
 
-        elements.colorsInput.value = formatColorProfile(state.colors);
-        elements.dnaInput.value = state.sequence;
+        if (elements.colorsInput) {
+            elements.colorsInput.value = formatColorProfile(state.colors);
+            elements.colorsInput.addEventListener('input', handleColorProfileInputChange);
+        }
 
-        elements.colorsInput.addEventListener('input', handleColorProfileInputChange);
+        if (elements.dnaInput) {
+            elements.dnaInput.value = state.sequence;
+        }
 
         elements.generateBtn.addEventListener('click', () => {
             handleGenerate();
         });
 
         elements.clearBtn.addEventListener('click', () => {
-            elements.dnaInput.value = '';
-            state.sequence = '';
+            if (elements.dnaInput) {
+                elements.dnaInput.value = '';
+                state.sequence = '';
+            }
             elements.stats.innerHTML = '';
             elements.distributionImage.removeAttribute('src');
             elements.heatmapImage.removeAttribute('src');
+            state.visualization.counts = null;
+            state.visualization.frequencies = [];
+            state.visualization.maxCount = 0;
+            state.visualization.stats = null;
         });
 
+        initializeWorkspaceTabs();
         setupGradientEditor();
         setupCurveEditor();
         loadDefaultSequence();
@@ -234,6 +250,79 @@
         updateGradientPreview();
     }
 
+    function initializeWorkspaceTabs() {
+        if (!elements.workspaceTabButtons.length || !elements.workspaceTabPanels.length) {
+            return;
+        }
+
+        elements.workspaceTabButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                const target = button.getAttribute('data-workspace-tab');
+                if (target) {
+                    activateWorkspaceTab(target);
+                }
+            });
+
+            button.addEventListener('keydown', (event) => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+                    return;
+                }
+
+                event.preventDefault();
+                const direction = event.key === 'ArrowRight' ? 1 : -1;
+                focusNeighborWorkspaceTab(button, direction);
+            });
+        });
+
+        const activeButton = elements.workspaceTabButtons.find((button) => button.classList.contains('workspace-tab--active'))
+            || elements.workspaceTabButtons[0];
+
+        if (activeButton) {
+            const target = activeButton.getAttribute('data-workspace-tab');
+            if (target) {
+                activateWorkspaceTab(target);
+            }
+        }
+    }
+
+    function focusNeighborWorkspaceTab(currentButton, direction) {
+        const currentIndex = elements.workspaceTabButtons.indexOf(currentButton);
+        if (currentIndex === -1) {
+            return;
+        }
+
+        const nextIndex = (currentIndex + direction + elements.workspaceTabButtons.length) % elements.workspaceTabButtons.length;
+        const nextButton = elements.workspaceTabButtons[nextIndex];
+
+        if (nextButton) {
+            nextButton.focus();
+            const target = nextButton.getAttribute('data-workspace-tab');
+            if (target) {
+                activateWorkspaceTab(target);
+            }
+        }
+    }
+
+    function activateWorkspaceTab(target) {
+        elements.workspaceTabButtons.forEach((button) => {
+            const isActive = button.getAttribute('data-workspace-tab') === target;
+            button.classList.toggle('workspace-tab--active', isActive);
+            button.setAttribute('aria-selected', String(isActive));
+            button.setAttribute('tabindex', isActive ? '0' : '-1');
+        });
+
+        elements.workspaceTabPanels.forEach((panel) => {
+            const isActive = panel.getAttribute('data-workspace-panel') === target;
+            panel.classList.toggle('workspace-tabpanel--active', isActive);
+            if (isActive) {
+                panel.removeAttribute('hidden');
+            } else {
+                panel.setAttribute('hidden', '');
+            }
+        });
+
+    }
+
     async function loadDefaultSequence() {
         toggleGenerateButton(true, 'Loading...');
         elements.stats.innerHTML = '<p>Loading default sequence...</p>';
@@ -249,19 +338,31 @@
 
             if (!sanitized) {
                 elements.stats.innerHTML = '<p>Default sequence file did not contain usable bases. Paste a sequence to continue.</p>';
-                elements.dnaInput.value = '';
+                if (elements.dnaInput) {
+                    elements.dnaInput.value = '';
+                }
                 state.sequence = '';
+                state.visualization.counts = null;
+                state.visualization.frequencies = [];
+                state.visualization.maxCount = 0;
+                state.visualization.stats = null;
                 return;
             }
 
             state.sequence = sanitized;
-            elements.dnaInput.value = sanitized;
-            elements.dnaInput.scrollTop = 0;
+            if (elements.dnaInput) {
+                elements.dnaInput.value = sanitized;
+                elements.dnaInput.scrollTop = 0;
+            }
 
             handleGenerate();
         } catch (error) {
             console.error('Error loading default sequence:', error);
             elements.stats.innerHTML = '<p>Unable to load default sequence. Paste a sequence manually.</p>';
+            state.visualization.counts = null;
+            state.visualization.frequencies = [];
+            state.visualization.maxCount = 0;
+            state.visualization.stats = null;
         } finally {
             toggleGenerateButton(false);
         }
@@ -291,7 +392,7 @@
 
             const normalized = parsed
                 .filter((value) => typeof value === 'string' && value.trim())
-                .map((value) => normalizeHexColor(value));
+                .map((value) => normalizeColorString(value));
 
             if (!normalized.length) {
                 return;
@@ -318,7 +419,7 @@
     }
 
     function handleApplyGradient() {
-        if (!state.gradient.stops.length || !elements.colorsInput) {
+        if (!state.gradient.stops.length) {
             return;
         }
 
@@ -333,7 +434,9 @@
         }
 
         state.colors = colors;
-        elements.colorsInput.value = formatColorProfile(colors);
+        if (elements.colorsInput) {
+            elements.colorsInput.value = formatColorProfile(colors);
+        }
         handleGenerate();
     }
 
@@ -407,6 +510,30 @@
             positionWrapper.appendChild(positionValue);
             positionWrapper.appendChild(positionInput);
 
+            const alphaWrapper = document.createElement('div');
+            alphaWrapper.className = 'gradient-stop-alpha';
+
+            const alphaValue = document.createElement('span');
+            alphaValue.className = 'alpha-value';
+            alphaValue.textContent = `${Math.round((stop.alpha ?? 1) * 100)}%`;
+
+            const alphaInput = document.createElement('input');
+            alphaInput.type = 'range';
+            alphaInput.min = '0';
+            alphaInput.max = '100';
+            alphaInput.value = String(Math.round((stop.alpha ?? 1) * 100));
+            alphaInput.setAttribute('aria-label', `Gradient stop ${index + 1} alpha`);
+            alphaInput.addEventListener('input', (event) => {
+                const percent = clamp(Number(event.target.value), 0, 100);
+                const alpha = percent / 100;
+                stop.alpha = alpha;
+                alphaValue.textContent = `${percent}%`;
+                updateGradientPreview();
+            });
+
+            alphaWrapper.appendChild(alphaValue);
+            alphaWrapper.appendChild(alphaInput);
+
             const removeBtn = document.createElement('button');
             removeBtn.type = 'button';
             removeBtn.textContent = 'Remove';
@@ -421,6 +548,7 @@
 
             row.appendChild(colorWrapper);
             row.appendChild(positionWrapper);
+            row.appendChild(alphaWrapper);
             row.appendChild(removeBtn);
             container.appendChild(row);
         });
@@ -438,28 +566,39 @@
         }
 
         const stops = getSortedStops(state.gradient.stops);
-        if (!stops.length) {
+        const normalizedStops = normalizeStopsForSampling(stops);
+        if (!normalizedStops.length) {
             elements.gradientPreview.style.background = 'transparent';
+            elements.gradientPreview.style.backgroundImage = '';
             drawCurveCanvas();
             return;
         }
 
-        const runtimeColors = generateGradientColors(stops, state.gradient.steps, state.curve.points);
+        const curve = getSortedCurvePoints(state.curve.points);
+        const runtimeColors = buildPaletteFromStops(normalizedStops, state.gradient.steps, curve);
         const sampleCount = clamp(Math.min(state.gradient.steps, 256), MIN_GRADIENT_STEPS, 256);
-        const previewColors = generateGradientColors(stops, sampleCount, state.curve.points);
+        const previewColors = buildPaletteFromStops(normalizedStops, sampleCount, curve, true);
 
         if (!previewColors.length) {
             elements.gradientPreview.style.background = 'transparent';
+            elements.gradientPreview.style.backgroundImage = '';
             drawCurveCanvas();
             return;
         }
 
         const divisor = Math.max(previewColors.length - 1, 1);
         const gradientSpec = previewColors
-            .map((color, index) => `${normalizeHexColor(color)} ${(index / divisor) * 100}%`)
+            .map((color, index) => `${color} ${(index / divisor) * 100}%`)
             .join(', ');
 
-        elements.gradientPreview.style.background = `linear-gradient(90deg, ${gradientSpec})`;
+        const textureUrl = renderGradientPreviewTexture(normalizedStops, curve, true);
+        if (textureUrl) {
+            elements.gradientPreview.style.backgroundImage = `url(${textureUrl})`;
+            elements.gradientPreview.style.backgroundSize = 'cover';
+            elements.gradientPreview.style.backgroundRepeat = 'no-repeat';
+        } else if (gradientSpec) {
+            elements.gradientPreview.style.backgroundImage = `linear-gradient(90deg, ${gradientSpec})`;
+        }
 
         if (elements.gradientStepsInput) {
             elements.gradientStepsInput.value = state.gradient.steps;
@@ -487,7 +626,7 @@
 
         const palette = colors
             .filter((color) => typeof color === 'string' && color.trim())
-            .map((color) => normalizeHexColor(color));
+            .map((color) => normalizeColorString(color));
 
         if (!palette.length) {
             return;
@@ -576,11 +715,13 @@
             const ratio = divisor === 0 ? 0 : i / divisor;
             const colorIndex = Math.min(palette.length - 1, Math.round(ratio * (palette.length - 1)));
             const position = Math.round(ratio * 100);
-            stops.push(createGradientStop(palette[colorIndex], position));
+            const parsed = parseColorToRgba(palette[colorIndex], 1);
+            stops.push(createGradientStop(rgbToHex(parsed), position, parsed.a));
         }
 
         if (stops.length === 1) {
-            stops.push(createGradientStop(palette[palette.length - 1], 100));
+            const parsed = parseColorToRgba(palette[palette.length - 1], 1);
+            stops.push(createGradientStop(rgbToHex(parsed), 100, parsed.a));
         }
 
         return stops;
@@ -616,8 +757,9 @@
         const next = stops[insertIndex + 1] || prev;
         const midpoint = Math.round(prev.position + (largestGap > 0 ? largestGap / 2 : 0));
         const blendedColor = interpolateColors(prev.color, next.color, 0.5);
+        const blendedAlpha = lerp(prev.alpha ?? 1, next.alpha ?? 1, 0.5);
 
-        state.gradient.stops.push(createGradientStop(blendedColor, midpoint));
+        state.gradient.stops.push(createGradientStop(blendedColor, midpoint, blendedAlpha));
         state.gradient.stops = getSortedStops(state.gradient.stops);
     }
 
@@ -925,41 +1067,94 @@
 
 
     function generateGradientColors(stops, steps, curvePoints = state.curve.points) {
-        const sortedStops = getSortedStops(stops).map((stop) => ({
-            color: normalizeHexColor(stop.color),
-            position: clamp(stop.position, 0, 100) / 100
-        }));
+        const normalizedStops = normalizeStopsForSampling(stops);
+        return buildPaletteFromStops(normalizedStops, steps, curvePoints);
+    }
 
-        if (!sortedStops.length) {
+    function normalizeStopsForSampling(stops = state.gradient.stops) {
+        return getSortedStops(stops).map((stop) => {
+            const parsed = parseColorToRgba(stop.color, stop.alpha ?? 1);
+            return {
+                r: parsed.r,
+                g: parsed.g,
+                b: parsed.b,
+                a: clamp(parsed.a, 0, 1),
+                position: clamp(stop.position, 0, 100) / 100
+            };
+        });
+    }
+
+    function buildPaletteFromStops(normalizedStops, steps, curvePoints = state.curve.points, invertCurve = false) {
+        if (!Array.isArray(normalizedStops) || !normalizedStops.length) {
             return [];
         }
 
-        const stepCount = clampSteps(steps || sortedStops.length);
+        const stepCount = clampSteps(steps || normalizedStops.length);
         const palette = [];
         const curve = getSortedCurvePoints(curvePoints);
 
         for (let i = 0; i < stepCount; i += 1) {
             const ratio = stepCount === 1 ? 0 : i / (stepCount - 1);
-            const curvedRatio = evaluateCurveAt(curve, ratio);
-            palette.push(sampleGradientColor(sortedStops, curvedRatio));
+            const curvedRatio = sampleRatioWithCurve(curve, ratio, invertCurve);
+            palette.push(sampleGradientColor(normalizedStops, curvedRatio));
         }
 
         return palette;
     }
 
+    function renderGradientPreviewTexture(normalizedStops, curvePoints = state.curve.points, invertCurve = false) {
+        if (!elements.gradientPreview || !Array.isArray(normalizedStops) || !normalizedStops.length) {
+            return null;
+        }
+
+        const curve = getSortedCurvePoints(curvePoints);
+        const deviceScale = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+        const targetWidth = Math.max(1, Math.round((elements.gradientPreview.clientWidth || 320) * deviceScale));
+        const targetHeight = Math.max(1, Math.round((elements.gradientPreview.clientHeight || 64) * deviceScale));
+
+        if (!gradientPreviewCanvas) {
+            gradientPreviewCanvas = document.createElement('canvas');
+        }
+
+        if (gradientPreviewCanvas.width !== targetWidth || gradientPreviewCanvas.height !== targetHeight) {
+            gradientPreviewCanvas.width = targetWidth;
+            gradientPreviewCanvas.height = targetHeight;
+        }
+
+        const ctx = gradientPreviewCanvas.getContext('2d');
+        if (!ctx) {
+            return null;
+        }
+
+        for (let x = 0; x < targetWidth; x += 1) {
+            const ratio = targetWidth === 1 ? 0 : x / (targetWidth - 1);
+            const curvedRatio = sampleRatioWithCurve(curve, ratio, invertCurve);
+            const color = sampleGradientColor(normalizedStops, curvedRatio);
+            ctx.fillStyle = color;
+            ctx.fillRect(x, 0, 1, targetHeight);
+        }
+
+        return gradientPreviewCanvas.toDataURL();
+    }
+
+    function sampleRatioWithCurve(curve, ratio, invertCurve) {
+        const curved = evaluateCurveAt(curve, ratio);
+        return invertCurve ? 1 - curved : curved;
+    }
+
     function sampleGradientColor(stops, ratio) {
         if (!stops.length) {
-            return '#000000';
+            return 'rgba(0, 0, 0, 1)';
         }
 
         const first = stops[0];
         const last = stops[stops.length - 1];
 
         if (ratio <= first.position) {
-            return first.color;
+            return rgbaToString(first);
         }
         if (ratio >= last.position) {
-            return last.color;
+            return rgbaToString(last);
         }
 
         for (let i = 0; i < stops.length - 1; i += 1) {
@@ -968,23 +1163,29 @@
             if (ratio >= start.position && ratio <= end.position) {
                 const span = end.position - start.position || 1;
                 const localT = (ratio - start.position) / span;
-                return interpolateColors(start.color, end.color, localT);
+                return rgbaToString({
+                    r: lerp(start.r, end.r, localT),
+                    g: lerp(start.g, end.g, localT),
+                    b: lerp(start.b, end.b, localT),
+                    a: lerp(start.a, end.a, localT)
+                });
             }
         }
 
-        return last.color;
+        return rgbaToString(last);
     }
 
     function getSortedStops(stops = state.gradient.stops) {
         return [...stops].sort((a, b) => a.position - b.position);
     }
 
-    function createGradientStop(color, position) {
+    function createGradientStop(color, position, alpha = 1) {
         gradientStopId += 1;
         return {
             id: `stop-${gradientStopId}`,
             color: normalizeHexColor(color),
-            position: clamp(Math.round(position), 0, 100)
+            position: clamp(Math.round(position), 0, 100),
+            alpha: clamp(alpha, 0, 1)
         };
     }
 
@@ -1086,22 +1287,34 @@
     function handleGenerate() {
         toggleGenerateButton(true);
 
-        const parsedColors = parseColorProfile(elements.colorsInput.value.trim());
-        const colors = parsedColors.length ? parsedColors : [...DEFAULT_COLORS];
-        state.colors = colors;
+        const colorsSource = elements.colorsInput ? elements.colorsInput.value.trim() : '';
+        const parsedColors = colorsSource ? parseColorProfile(colorsSource) : [];
+        const colors = parsedColors.length
+            ? parsedColors
+            : (state.colors.length ? [...state.colors] : [...DEFAULT_COLORS]);
+        state.colors = [...colors];
         state.gradient.steps = clampSteps(colors.length);
         if (elements.gradientStepsInput) {
             elements.gradientStepsInput.value = state.gradient.steps;
         }
 
-        const sequence = sanitizeSequence(elements.dnaInput.value);
+        const sequenceSource = elements.dnaInput ? elements.dnaInput.value : state.sequence;
+        const sequence = sanitizeSequence(sequenceSource);
         state.sequence = sequence;
+        if (elements.dnaInput && elements.dnaInput.value !== sequence) {
+            elements.dnaInput.value = sequence;
+        }
 
         const points = Math.floor(sequence.length / GROUP_SIZE);
         if (!points) {
             elements.stats.innerHTML = '<p>No complete codon pairs found. Add more bases and retry.</p>';
+            
             elements.distributionImage.removeAttribute('src');
             elements.heatmapImage.removeAttribute('src');
+            state.visualization.counts = null;
+            state.visualization.frequencies = [];
+            state.visualization.maxCount = 0;
+            state.visualization.stats = null;
             toggleGenerateButton(false);
             return;
         }
@@ -1120,7 +1333,7 @@
             counts[xIndex][yIndex] += 1;
         }
 
-        const { maxCount, maxX, maxY, mean, standardDeviation, absoluteDeviation, frequencyList } = analyzeCounts(counts, points);
+        const { maxCount, maxX, maxY, minCount, minX, minY, mean, standardDeviation, absoluteDeviation, frequencyList } = analyzeCounts(counts, points);
 
         const stats = {
             baseCount: sequence.length,
@@ -1128,6 +1341,9 @@
             maxCount,
             maxX,
             maxY,
+            minCount,
+            minX,
+            minY,
             mean,
             standardDeviation,
             absoluteDeviation
@@ -1211,6 +1427,9 @@
         let maxCount = 0;
         let maxX = 0;
         let maxY = 0;
+        let minCount = Number.POSITIVE_INFINITY;
+        let minX = 0;
+        let minY = 0;
         const distribution = [];
 
         const mean = points / (GRID_SIZE * GRID_SIZE);
@@ -1224,6 +1443,11 @@
                     maxCount = value;
                     maxX = x;
                     maxY = y;
+                }
+                if (value < minCount) {
+                    minCount = value;
+                    minX = x;
+                    minY = y;
                 }
                 distribution.push(value);
                 const difference = value - mean;
@@ -1239,6 +1463,9 @@
             maxCount,
             maxX,
             maxY,
+            minCount: Number.isFinite(minCount) ? minCount : 0,
+            minX,
+            minY,
             mean,
             standardDeviation,
             absoluteDeviation,
@@ -1296,11 +1523,127 @@
         return [
             `<p><strong>Number of Bases:</strong> ${stats.baseCount}</p>`,
             `<p><strong>Number of Data Points:</strong> ${stats.points}</p>`,
+            `<p><strong>Min Count:</strong> (${stats.minX}, ${stats.minY}) with ${stats.minCount}</p>`,
             `<p><strong>Max Count:</strong> (${stats.maxX}, ${stats.maxY}) with ${stats.maxCount}</p>`,
             `<p><strong>Mean Count:</strong> ${formatNumber(stats.mean)}</p>`,
             `<p><strong>Standard Deviation:</strong> ${formatNumber(stats.standardDeviation)}</p>`,
             `<p><strong>Absolute Deviation:</strong> ${formatNumber(stats.absoluteDeviation)}</p>`
         ].join('');
+    }
+
+    function normalizeColorString(color, alphaOverride) {
+        const parsed = parseColorToRgba(color, alphaOverride ?? 1);
+        return rgbaToString(parsed);
+    }
+
+    function parseColorToRgba(color, fallbackAlpha = 1) {
+        const safeAlpha = clamp(Number.isFinite(fallbackAlpha) ? fallbackAlpha : 1, 0, 1);
+        const defaultResult = { r: 0, g: 0, b: 0, a: safeAlpha };
+
+        if (typeof color !== 'string') {
+            return defaultResult;
+        }
+
+        const trimmed = color.trim();
+        if (!trimmed) {
+            return defaultResult;
+        }
+
+        const hex8 = /^#([0-9a-f]{8})$/i;
+        const hex4 = /^#([0-9a-f]{4})$/i;
+        const hex6 = /^#([0-9a-f]{6})$/i;
+        const hex3 = /^#([0-9a-f]{3})$/i;
+        const rgbaRegex = /^rgba?\s*\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(\d*\.?\d+))?\s*\)$/i;
+
+        const alphaFromUnit = (value) => clamp(value, 0, 1);
+
+        if (hex8.test(trimmed)) {
+            const [, value] = trimmed.match(hex8);
+            const r = parseInt(value.slice(0, 2), 16);
+            const g = parseInt(value.slice(2, 4), 16);
+            const b = parseInt(value.slice(4, 6), 16);
+            const a = parseInt(value.slice(6, 8), 16) / 255;
+            return { r, g, b, a: alphaFromUnit(a) };
+        }
+
+        if (hex6.test(trimmed)) {
+            const [, value] = trimmed.match(hex6);
+            return {
+                r: parseInt(value.slice(0, 2), 16),
+                g: parseInt(value.slice(2, 4), 16),
+                b: parseInt(value.slice(4, 6), 16),
+                a: safeAlpha
+            };
+        }
+
+        if (hex4.test(trimmed)) {
+            const [, value] = trimmed.match(hex4);
+            const r = value[0];
+            const g = value[1];
+            const b = value[2];
+            const a = value[3];
+            return {
+                r: parseInt(`${r}${r}`, 16),
+                g: parseInt(`${g}${g}`, 16),
+                b: parseInt(`${b}${b}`, 16),
+                a: alphaFromUnit(parseInt(`${a}${a}`, 16) / 255)
+            };
+        }
+
+        if (hex3.test(trimmed)) {
+            const [, value] = trimmed.match(hex3);
+            const r = value[0];
+            const g = value[1];
+            const b = value[2];
+            return {
+                r: parseInt(`${r}${r}`, 16),
+                g: parseInt(`${g}${g}`, 16),
+                b: parseInt(`${b}${b}`, 16),
+                a: safeAlpha
+            };
+        }
+
+        const rgbaMatch = trimmed.match(rgbaRegex);
+        if (rgbaMatch) {
+            const r = clamp(parseInt(rgbaMatch[1], 10), 0, 255);
+            const g = clamp(parseInt(rgbaMatch[2], 10), 0, 255);
+            const b = clamp(parseInt(rgbaMatch[3], 10), 0, 255);
+            const aRaw = rgbaMatch[4] !== undefined ? parseFloat(rgbaMatch[4]) : safeAlpha;
+            return { r, g, b, a: alphaFromUnit(aRaw) };
+        }
+
+        if (typeof document !== 'undefined') {
+            if (!colorResolverElement) {
+                colorResolverElement = document.createElement('span');
+                colorResolverElement.style.position = 'absolute';
+                colorResolverElement.style.left = '-9999px';
+                colorResolverElement.style.top = '-9999px';
+                colorResolverElement.style.pointerEvents = 'none';
+                colorResolverElement.style.visibility = 'hidden';
+                document.body.appendChild(colorResolverElement);
+            }
+
+            colorResolverElement.style.color = trimmed;
+            const computed = getComputedStyle(colorResolverElement).color;
+            const computedMatch = computed.match(rgbaRegex);
+            if (computedMatch) {
+                const r = clamp(parseInt(computedMatch[1], 10), 0, 255);
+                const g = clamp(parseInt(computedMatch[2], 10), 0, 255);
+                const b = clamp(parseInt(computedMatch[3], 10), 0, 255);
+                const aRaw = computedMatch[4] !== undefined ? parseFloat(computedMatch[4]) : safeAlpha;
+                return { r, g, b, a: alphaFromUnit(aRaw) };
+            }
+        }
+
+        return defaultResult;
+    }
+
+    function rgbaToString({ r, g, b, a }) {
+        const safeR = clamp(Math.round(r), 0, 255);
+        const safeG = clamp(Math.round(g), 0, 255);
+        const safeB = clamp(Math.round(b), 0, 255);
+        const safeA = clamp(Number.isFinite(a) ? a : 1, 0, 1);
+        return `rgba(${safeR}, ${safeG}, ${safeB}, ${Number(safeA.toFixed(3))})`;
     }
 
     function formatColorProfile(colors) {

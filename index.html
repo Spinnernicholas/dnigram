@@ -7,70 +7,72 @@
     <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
-    <header class="app-header">
-        <h1>Visual Data Representation of DNA</h1>
-        <p>Paste a DNA sequence, tweak colors, and generate a codon-pair heatmap in the browser.</p>
-    </header>
-
-    <main class="app-layout">
-        <section class="control-panel">
-            <div class="field-group">
-                <label for="colorsInput">Color Profile</label>
-                <p class="field-help">Provide a JavaScript array literal of CSS colors. <a href="http://www.bretttolbert.com/projects/colorscale/" target="_blank" rel="noopener noreferrer">Create a custom profile</a>.</p>
-                <textarea id="colorsInput" rows="12"></textarea>
-            </div>
-
-            <div class="gradient-editor" aria-label="Gradient editor">
-                <h2>Gradient Editor</h2>
-                <p class="field-help">Build a gradient with color stops, then apply it to the color profile.</p>
+    <main class="app-shell">
+        <aside class="sidebar" aria-label="Palette and statistics">
+            <div class="sidebar-body">
+                <header class="sidebar-header">
+                    <h2>Palette &amp; Stats</h2>
+                    <p class="field-help">Adjust the palette or review dataset stats without leaving this panel.</p>
+                </header>
                 <div id="gradientPreview" class="gradient-preview" role="img" aria-label="Gradient preview"></div>
-                <div id="gradientStops" class="gradient-stops"></div>
-                <div class="gradient-controls">
-                    <label class="gradient-steps-label" for="gradientSteps">Steps
-                        <input id="gradientSteps" type="number" min="2" max="4096" value="128" />
-                    </label>
-                    <div class="gradient-buttons">
-                        <button id="addGradientStopBtn" type="button">Add Stop</button>
-                        <button id="syncGradientBtn" type="button">Load From Profile</button>
-                        <button id="applyGradientBtn" type="button">Apply Gradient</button>
+                <article class="sidebar-card">
+                    <header class="panel-card__header">
+                        <h2 class="panel-card__title">Probability Distribution</h2>
+                    </header>
+                    <img id="distributionImage" alt="Probability distribution output" />
+                </article>
+                <div class="workspace-tabs" role="tablist" aria-label="Editor sections">
+                    <button type="button" class="workspace-tab workspace-tab--active" role="tab" aria-selected="true" aria-controls="workspaceTabStops" data-workspace-tab="stops">Color Stops</button>
+                    <button type="button" class="workspace-tab" role="tab" aria-selected="false" aria-controls="workspaceTabCurve" data-workspace-tab="curve" tabindex="-1">Curve Editor</button>
+                    <button type="button" class="workspace-tab" role="tab" aria-selected="false" aria-controls="workspaceTabSummary" data-workspace-tab="summary" tabindex="-1">Summary</button>
+                </div>
+                <div class="workspace-tabpanels">
+                    <div id="workspaceTabStops" class="workspace-tabpanel workspace-tabpanel--active" role="tabpanel" data-workspace-panel="stops">
+                        <div id="gradientStops" class="gradient-stops"></div>
+                        <div class="gradient-controls">
+                            <label class="gradient-steps-label" for="gradientSteps">Steps
+                                <input id="gradientSteps" type="number" min="2" max="4096" value="128" />
+                            </label>
+                            <div class="gradient-buttons">
+                                <button id="addGradientStopBtn" type="button">Add Stop</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="workspaceTabCurve" class="workspace-tabpanel" role="tabpanel" data-workspace-panel="curve" hidden>
+                        <div class="curve-editor" aria-label="Curve editor">
+                            <h3>Curve Editor</h3>
+                            <p class="field-help">Shape how colors are sampled along the gradient. Click to add points, drag to adjust, double-click to remove.</p>
+                            <canvas id="curveCanvas" width="320" height="160" role="img" aria-label="Gradient curve preview"></canvas>
+                            <div class="curve-buttons">
+                                <button type="button" data-curve-preset="linear">Linear</button>
+                                <button type="button" data-curve-preset="ease-in">Ease In</button>
+                                <button type="button" data-curve-preset="ease-out">Ease Out</button>
+                                <button type="button" data-curve-preset="ease-in-out">Ease In-Out</button>
+                                <button type="button" data-curve-preset="bell">Bell</button>
+                                <button type="button" id="resetCurveBtn">Reset</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="workspaceTabSummary" class="workspace-tabpanel" role="tabpanel" data-workspace-panel="summary" hidden>
+                        <div class="statistics" id="stats"></div>
                     </div>
                 </div>
-                <div class="curve-editor" aria-label="Curve editor">
-                    <h3>Curve Editor</h3>
-                    <p class="field-help">Shape how colors are sampled along the gradient. Click to add points, drag to adjust, double-click to remove.</p>
-                    <canvas id="curveCanvas" width="320" height="160" role="img" aria-label="Gradient curve preview"></canvas>
-                    <div class="curve-buttons">
-                        <button type="button" data-curve-preset="linear">Linear</button>
-                        <button type="button" data-curve-preset="ease-in">Ease In</button>
-                        <button type="button" data-curve-preset="ease-out">Ease Out</button>
-                        <button type="button" data-curve-preset="ease-in-out">Ease In-Out</button>
-                        <button type="button" data-curve-preset="bell">Bell</button>
-                        <button type="button" id="resetCurveBtn">Reset</button>
-                    </div>
+            </div>
+            <footer class="sidebar-actions">
+                <div class="button-row">
+                    <button id="generateBtn" type="button">Generate</button>
+                    <button id="clearBtn" type="button">Clear</button>
                 </div>
-            </div>
+            </footer>
+        </aside>
 
-            <div class="field-group">
-                <label for="dnaInput">DNA Code</label>
-                <textarea id="dnaInput" rows="12"></textarea>
-            </div>
-
-            <div class="button-row">
-                <button id="generateBtn" type="button">Generate</button>
-                <button id="clearBtn" type="button">Clear</button>
-            </div>
-        </section>
-
-        <section class="output-panel">
-            <div class="output-block">
-                <h2>Heatmap</h2>
+        <section class="content-area">
+            <article class="output-card">
+                <header class="panel-card__header">
+                    <h2 class="panel-card__title">Heatmap</h2>
+                </header>
                 <img id="heatmapImage" alt="Heatmap output" />
-            </div>
-            <div class="output-block">
-                <h2>Probability Distribution</h2>
-                <img id="distributionImage" alt="Probability distribution output" />
-            </div>
-            <div class="statistics" id="stats"></div>
+            </article>
         </section>
     </main>
 
